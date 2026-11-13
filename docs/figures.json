@@ -1,0 +1,26 @@
+{
+  "flow_has_accent_key": true,
+  "flow_stage_count": 12,
+  "flow_stage_titles": [
+    "Prepare read evidence",
+    "Find candidates and windows",
+    "Build candidate haplotypes",
+    "Score haplotype likelihoods",
+    "Choose haplotype pairs",
+    "Filter window genotypes",
+    "Decompose and normalize edits",
+    "Merge overlapping edits",
+    "Reconcile SNV observations",
+    "Score SNV alleles",
+    "Choose SNV genotypes",
+    "Sort and write variant calls"
+  ],
+  "tool": "LatticeVC",
+  "category": "variantcalling",
+  "ontology_task": "variantcalling",
+  "feed_date": "2026-11-13",
+  "ontology_row_count": 30,
+  "tool_method_count": 17,
+  "ontology_outside_count": 2,
+  "ontology_alt": "LatticeVC ranks 5 of 17 in variantcalling (Combined 86.6, SOTA baseline 81.4). It uses 17 ontology methods; 2 are outside the reference library (2 published in field)."
+}

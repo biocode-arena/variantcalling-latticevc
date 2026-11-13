@@ -1,0 +1,849 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "LatticeVC",
+  "category": "variantcalling",
+  "source": {
+    "files": [
+      "build.sh",
+      "run.sh",
+      "src/bam.hpp",
+      "src/error_model.hpp",
+      "src/fasta.hpp",
+      "src/inflate.hpp",
+      "src/main.cpp",
+      "src/pairhmm.hpp",
+      "src/realign_caller.hpp",
+      "src/vcf.hpp"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-13"
+  },
+  "inputs": [
+    {
+      "id": "bam",
+      "label": "Aligned reads",
+      "format": "BAM",
+      "read": true
+    },
+    {
+      "id": "reference",
+      "label": "Reference",
+      "format": "FASTA; chr20",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "vcf",
+      "label": "Variant calls",
+      "format": "VCF 4.2; GT:GQ:DP:AD"
+    }
+  ],
+  "stages": [
+    {
+      "id": "prepare",
+      "title": "Prepare read evidence",
+      "detail": "Set platform errors; calibrate eligible batches of ≥500 reads, filter and cap regions at 35,000 reads.",
+      "methods": [
+        "read_and_base_quality/read_selection/alignment_quality_filters",
+        "read_and_base_quality/read_selection/coverage_downsampling"
+      ],
+      "condition": null,
+      "drops": "Reads failing quality guards",
+      "reads": [
+        "reference",
+        "bam"
+      ],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            16,
+            16
+          ],
+          "snippet": "exec \"$BIN\" \"$1\" \"$2\" \"$3\" \"$4\""
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            31,
+            36
+          ],
+          "snippet": "ReferenceContig ref = load_fasta_contig(ref_path, \"chr20\");"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            31,
+            36
+          ],
+          "snippet": "BgzfStreamReader reader(bam_path, num_threads);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            35,
+            36
+          ],
+          "snippet": "error_model.init_defaults(platform);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            63,
+            66
+          ],
+          "snippet": "if (!error_model.calibrated && window_reads.size() >= 500) {"
+        },
+        {
+          "file": "src/error_model.hpp",
+          "lines": [
+            87,
+            90
+          ],
+          "snippet": "if (cal_len < 50000) return;"
+        },
+        {
+          "file": "src/error_model.hpp",
+          "lines": [
+            192,
+            195
+          ],
+          "snippet": "sub_prob[q] = std::clamp(0.75 * std::max(1.5e-4, emp) + 0.25 * sub_prob[q], 1.5e-4, 0.45);"
+        },
+        {
+          "file": "src/bam.hpp",
+          "lines": [
+            220,
+            225
+          ],
+          "snippet": "if (flag & (0x4u | 0x100u | 0x200u | 0x400u)) return false;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            141,
+            150
+          ],
+          "snippet": "res.eff_mapq = 9;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            183,
+            194
+          ],
+          "snippet": "if (n_mm >= 6 && (n_qlow >= 12 || tot_clip >= 40)) return res;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            864,
+            887
+          ],
+          "snippet": "if (local_reads.size() > 35000) {"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1268,
+            1275
+          ],
+          "snippet": "if (win_lidxs.size() > 160) {"
+        }
+      ]
+    },
+    {
+      "id": "discover",
+      "title": "Find candidates and windows",
+      "detail": "Count alleles; use ≥2 SNV reads and ≥8 % (ONT ≥12 %); group indels, clips and clustered or repeat SNVs.",
+      "methods": [
+        "candidate_discovery/pileup_thresholds/allele_count_and_fraction_threshold"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            962,
+            968
+          ],
+          "snippet": "if (bq < ((platform == Platform::ONT) ? 10 : 11)) continue;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1019,
+            1026
+          ],
+          "snippet": "if (has_segdup_mq0) {"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1074,
+            1095
+          ],
+          "snippet": "const double min_snv_af = (platform == Platform::ONT) ? 0.12 : 0.08;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1090,
+            1095
+          ],
+          "snippet": "if (sp.alt_cnt[b] >= 2 && static_cast<double>(sp.alt_cnt[b]) >= min_snv_af * dp) {"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1118,
+            1133
+          ],
+          "snippet": "if (cnt < 2 && !(cnt == 1 && (has_near_clip || allow_low_dp_single))) continue;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1154,
+            1182
+          ],
+          "snippet": "if (hr >= 6 || sb >= 9) clustered = true;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1207,
+            1232
+          ],
+          "snippet": "isolated_snv_positions.push_back(sc.pos0);"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1237,
+            1251
+          ],
+          "snippet": "(std::max(merged_aw.back().end, active_wins[i].end) - merged_aw.back().beg) <= 170) {"
+        }
+      ]
+    },
+    {
+      "id": "haplotypes",
+      "title": "Build candidate haplotypes",
+      "detail": "Cap at 160 reads; combine read cores, reference flanks, edits and Illumina clips; keep REF and ≤10 ALTs.",
+      "methods": [
+        "local_haplotype_construction/read_derived_haplotypes/read_allele_windows"
+      ],
+      "condition": "If active",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1259,
+            1281
+          ],
+          "snippet": "call_active_window_pairhmm("
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            277,
+            283
+          ],
+          "snippet": "const std::string core_left_flank  = ref.seq.substr(pad_start, core_lo - pad_start);"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            310,
+            329
+          ],
+          "snippet": "std::string full_cand = core_left_flank + mid_sub + core_right_flank;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            333,
+            361
+          ],
+          "snippet": "std::string s1 = apply_cand_subset({&sorted_cands[i]});"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            412,
+            445
+          ],
+          "snippet": "if (platform == Platform::ILLUMINA) {"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            494,
+            498
+          ],
+          "snippet": "std::string assembled = pr + su.substr(ov);"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            516,
+            531
+          ],
+          "snippet": "constexpr size_t MAX_ALT_HAPS = 10;"
+        }
+      ]
+    },
+    {
+      "id": "hmm",
+      "title": "Score haplotype likelihoods",
+      "detail": "Three-state pair HMM: repeat-based gaps, maximum terminal match+insertion score and mapping-error mixture.",
+      "methods": [
+        "read_likelihood/alignment_likelihood/pair_hmm_read_haplotype",
+        "read_likelihood/indel_error_model/repeat_context_indel_error_model"
+      ],
+      "condition": "If active windows",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            48,
+            54
+          ],
+          "snippet": "int hlen = std::min(32, k - j);"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            60,
+            80
+          ],
+          "snippet": "p_ins_open[t] = std::min(0.012, p_ins_open[t] * boost);"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            196,
+            200
+          ],
+          "snippet": "const double trans_m = p_mm[j - 1] * M_p[j - 1] + p_gc * (I_p[j - 1] + D_p[j - 1]);"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            218,
+            219
+          ],
+          "snippet": "d_run = p_do[j - 1] * M_c[j - 1] + p_ge * d_run;"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            242,
+            248
+          ],
+          "snippet": "if (v > best_end) best_end = v;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            605,
+            620
+          ],
+          "snippet": "rl.ll[h] = std::log10((1.0 - p_mis) * std::pow(10.0, diff) + p_mis);"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            641,
+            658
+          ],
+          "snippet": "fl.ll[h] = r1.ll[h] + r2.ll[h];"
+        }
+      ]
+    },
+    {
+      "id": "hap_genotype",
+      "title": "Choose haplotype pairs",
+      "detail": "Maximize fragment log likelihood plus prior over diploid haplotype pairs; derive QUAL and GQ.",
+      "methods": [
+        "genotype_model/bayesian_genotyping/haplotype_genotype_posterior"
+      ],
+      "condition": "If active windows",
+      "drops": "Reference genotype winners",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            693,
+            715
+          ],
+          "snippet": "for (int b = a; b < K; ++b) {"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            719,
+            735
+          ],
+          "snippet": "g.ll += std::log10(std::max(1e-30, 0.5 * (lin_ll[g.a] + lin_ll[g.b])));"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            739,
+            759
+          ],
+          "snippet": "double post = gts[gi].ll + gts[gi].prior;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            753,
+            759
+          ],
+          "snippet": "const double qual = 10.0 * (best_post - ref_post);"
+        }
+      ]
+    },
+    {
+      "id": "filter_windows",
+      "title": "Filter window genotypes",
+      "detail": "Keep QUAL ≥14.5 (ONT repeat indels ≥20) and ≥2 strong fragments; use minor-allele fallback and Fisher test.",
+      "methods": [
+        "variant_filtering/confidence_threshold/posterior_quality_threshold",
+        "variant_filtering/rule_filters/annotation_threshold_filters",
+        "variant_filtering/rule_filters/strand_and_position_bias_tests"
+      ],
+      "condition": "If active windows",
+      "drops": "Calls failing final filters",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            761,
+            765
+          ],
+          "snippet": "if (qual < min_qual) return;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            778,
+            791
+          ],
+          "snippet": "if (strong_alt_frags < 2) return;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            796,
+            807
+          ],
+          "snippet": "int min_minor = std::max(2, static_cast<int>(std::ceil(0.20 * (cnt_a + cnt_b))));"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            805,
+            807
+          ],
+          "snippet": "if (post_11 >= post_01) { final_a = pick_h; final_b = pick_h; }"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            812,
+            815
+          ],
+          "snippet": "if (fs > 38.0 && (qual / strong_alt_frags) < 25.0) {"
+        }
+      ]
+    },
+    {
+      "id": "decompose",
+      "title": "Decompose and normalize edits",
+      "detail": "Use Gotoh (mismatch −4; gap −6−length); split SNVs and anchored indels, trim and left-align.",
+      "methods": [
+        "representation_and_merging/allele_normalisation/indel_left_alignment",
+        "representation_and_merging/allele_composition/primitive_decomposition"
+      ],
+      "condition": "If active",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            275,
+            292
+          ],
+          "snippet": "constexpr int GO = -6;"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            302,
+            315
+          ],
+          "snippet": "int dm = M[(i - 1) * stride + j] + GO + GE;"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            372,
+            392
+          ],
+          "snippet": "blocks.push_back(make_normalized_block(ri, ri + 1, ai, ai + 1));"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            398,
+            423
+          ],
+          "snippet": "blocks.push_back(make_normalized_block(r_lo, r_hi, a_lo, a_hi));"
+        },
+        {
+          "file": "src/vcf.hpp",
+          "lines": [
+            43,
+            45
+          ],
+          "snippet": "for (auto& a : call.alts) a.pop_back();"
+        },
+        {
+          "file": "src/vcf.hpp",
+          "lines": [
+            67,
+            75
+          ],
+          "snippet": "call.ref.insert(call.ref.begin(), prev_base);"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            475,
+            476
+          ],
+          "snippet": "auto edits_a = extract_haplotype_edits(ref_seq, hap_start, h_ref, h_a);"
+        }
+      ]
+    },
+    {
+      "id": "merge",
+      "title": "Merge overlapping edits",
+      "detail": "Merge overlaps within each haplotype, then across the pair; form common REF/ALT records and local genotypes.",
+      "methods": [
+        "representation_and_merging/allele_composition/complex_allele_merging",
+        "representation_and_merging/site_resolution/multiallelic_record_merging"
+      ],
+      "condition": "If active",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            427,
+            448
+          ],
+          "snippet": "prev = make_normalized_block(mr_lo, mr_hi, ma_lo, ma_hi);"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            491,
+            519
+          ],
+          "snippet": "merged.back().end = std::max(merged.back().end, spans[i].end);"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            514,
+            519
+          ],
+          "snippet": "std::string sa = apply_edits_in_span(edits_a, sp.beg, sp.end);"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            529,
+            553
+          ],
+          "snippet": "vc.alts = {sa, sb};"
+        },
+        {
+          "file": "src/pairhmm.hpp",
+          "lines": [
+            556,
+            558
+          ],
+          "snippet": "if (vc.pos0 >= sub_start && vc.pos0 < sub_end) {"
+        }
+      ]
+    },
+    {
+      "id": "fragments",
+      "title": "Reconcile SNV observations",
+      "detail": "At isolated SNVs, combine Illumina mates; halve agreeing base errors and reject discordance with ΔQ <10.",
+      "methods": [
+        "read_and_base_quality/fragment_evidence/overlapping_mate_reconciliation"
+      ],
+      "condition": "If isolated SNVs",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1286,
+            1295
+          ],
+          "snippet": "if (!isolated_snv_positions.empty()) {"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1338,
+            1358
+          ],
+          "snippet": "bool allow_mq0 = (n_mq0 >= 2 && n_mq0 >= 2 * n_mq10 && n_mq10 < 5);"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1351,
+            1372
+          ],
+          "snippet": "if (platform == Platform::ILLUMINA && i + 1 < obs.size() && obs[i].qname == obs[i + 1].qname) {"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1361,
+            1365
+          ],
+          "snippet": "model.sub_prob[std::min<uint8_t>(93, b.qual)]) * 0.5;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1368,
+            1372
+          ],
+          "snippet": "if (dq < 10) continue;"
+        }
+      ]
+    },
+    {
+      "id": "snv_likelihood",
+      "title": "Score SNV alleles",
+      "detail": "Combine base and mapping errors; use 1−e for matches and e/3 for mismatches across fragment observations.",
+      "methods": [
+        "read_likelihood/quality_score_model/base_quality_error_model"
+      ],
+      "condition": "If isolated SNVs",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1375,
+            1378
+          ],
+          "snippet": "double pe_m = std::pow(10.0, -0.1 * a.eff_mapq);"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1411,
+            1416
+          ],
+          "snippet": "double pm = 1.0 - f.p_err;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1411,
+            1416
+          ],
+          "snippet": "double pmis = f.p_err * (1.0 / 3.0);"
+        }
+      ]
+    },
+    {
+      "id": "snv_genotype",
+      "title": "Choose SNV genotypes",
+      "detail": "Compare diploid pairs of up to 3 alleles with priors; require QUAL ≥14.5 and apply a conditional Fisher test.",
+      "methods": [
+        "genotype_model/bayesian_genotyping/site_genotype_posterior"
+      ],
+      "condition": "If isolated SNVs",
+      "drops": "Reference or failed SNV calls",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1397,
+            1406
+          ],
+          "snippet": "int n_al = (a2 >= 0 && cnts[a2] >= 2) ? 3 : 2;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1401,
+            1406
+          ],
+          "snippet": "std::vector<GtS> gts = {{0, 0, 0.0, 0.0}, {0, 1, -3.0, 0.0}, {1, 1, -3.3, 0.0}};"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1426,
+            1437
+          ],
+          "snippet": "double p = gts[gi].ll + gts[gi].pr;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1434,
+            1437
+          ],
+          "snippet": "if (qual < 14.5) continue;"
+        },
+        {
+          "file": "src/realign_caller.hpp",
+          "lines": [
+            1451,
+            1453
+          ],
+          "snippet": "if (fs > 38.0 && (qual / alt_tot) < 22.0) continue;"
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "title": "Sort and write variant calls",
+      "detail": "Sort by position and QUAL; skip adjacent equal POS/REF calls, validate and write VCF; add RefCall if empty.",
+      "methods": [],
+      "condition": null,
+      "drops": "Duplicate or invalid records",
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            130,
+            140
+          ],
+          "snippet": "if (a.pos0 != b.pos0) return a.pos0 < b.pos0;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            130,
+            140
+          ],
+          "snippet": "return a.qual > b.qual;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            136,
+            140
+          ],
+          "snippet": "if (!dedup_calls.empty() && dedup_calls.back().pos0 == c.pos0 && dedup_calls.back().ref == c.ref) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            143,
+            143
+          ],
+          "snippet": "write_vcf_file(out_path, reader.header().sample_name, ref.seq, dedup_calls);"
+        },
+        {
+          "file": "src/vcf.hpp",
+          "lines": [
+            141,
+            163
+          ],
+          "snippet": "if (!valid) continue;"
+        },
+        {
+          "file": "src/vcf.hpp",
+          "lines": [
+            175,
+            184
+          ],
+          "snippet": "out += \"\\tGT:GQ:DP:AD\\t\";"
+        },
+        {
+          "file": "src/vcf.hpp",
+          "lines": [
+            205,
+            208
+          ],
+          "snippet": "if (written_records == 0 && !ref_seq.empty()) {"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "prepare"
+    ],
+    [
+      "discover"
+    ],
+    [
+      "haplotypes"
+    ],
+    [
+      "hmm"
+    ],
+    [
+      "hap_genotype"
+    ],
+    [
+      "filter_windows"
+    ],
+    [
+      "decompose"
+    ],
+    [
+      "merge"
+    ],
+    [
+      "fragments"
+    ],
+    [
+      "snv_likelihood"
+    ],
+    [
+      "snv_genotype"
+    ],
+    [
+      "write"
+    ]
+  ],
+  "loops": [],
+  "bypass": []
+}
